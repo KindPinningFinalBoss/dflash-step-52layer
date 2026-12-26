@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use DFlash-STeP or its negative ablations, please cite this software and accompanying paper."
+type: software
+title: "DFlash-STeP: Asymmetric 4-Bit/2-Bit Heterogeneous Speculative Verification for 28B Dense Models on 8 GB GPUs"
+abstract: "An open-source, auditable 52-layer Muse Glimmer 1.5 (27.85B dense) + untrimmed 5-layer DFlash-2 engine for commodity 8 GB Polaris GPUs and Zen 2 CPUs, achieving 37% lower full-vocab KL than BF16-head INT4 g=256 and documenting four reproducible negative laws, the W4A8 non-Lipschitz lrintf() cascade, and live Google Colab Tesla T4 validation."
+authors:
+  - family-names: Kafle
+    given-names: Samrat
+    affiliation: "Independent Researcher; University of the Cumberlands"
+version: "1.0.0"
+date-released: "2026-12-25"
+license: "Apache-2.0"
+keywords:
+  - speculative decoding
+  - DFlash-2
+  - quantization
+  - Hadamard transform
+  - T-MAC
+  - heterogeneous inference
+  - OpenCL
+  - AVX2
+  - Muse Glimmer 1.5

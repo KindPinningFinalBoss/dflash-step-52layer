@@ -1,0 +1,269 @@
+{
+  "tier": "q4",
+  "t4_recalibration_scale": 1.0,
+  "calibration_check": {
+    "rx570_q4_4_81_err_pct": -6.03,
+    "rx570_q2_4_58_sweep_err_pct": -2.44
+  },
+  "constants": {
+    "lm_head_gib": 0.646,
+    "dflash_gib": 1.28,
+    "attn_gib": 2.127,
+    "ffn_gib": 9.956,
+    "all_gpu_min_gib": 14.36
+  },
+  "predictions": [
+    {
+      "name": "RX 570 8GB (4.81 GiB fit) + R7 3700X DDR4-2400",
+      "tier": "q4",
+      "fits": true,
+      "regime": "Hybrid VRAM+RAM (DFlash-STeP)",
+      "i_gpu": 768,
+      "i_cpu": 19200,
+      "vram_used_gib": 4.79,
+      "ram_used_gib": 9.86,
+      "m1_ms": 601.1,
+      "draft_ms": 150.0,
+      "verify_ms": 1300.3,
+      "sweep_ms": 1450.3,
+      "tok_s": {
+        "m1_ar": 1.66,
+        "code_prose": 2.52,
+        "math_short": 4.31,
+        "high_accept": 6.48
+      },
+      "note": "[MEASURED ANCHOR] phase2b_opt_results.json (q4)"
+    },
+    {
+      "name": "RX 570 8GB (6.11 GiB full) + R7 3700X DDR4-3200 XMP",
+      "tier": "q4",
+      "fits": true,
+      "regime": "Hybrid VRAM+RAM (DFlash-STeP)",
+      "i_gpu": 4096,
+      "i_cpu": 15872,
+      "vram_used_gib": 6.45,
+      "ram_used_gib": 8.15,
+      "m1_ms": 418.3,
+      "draft_ms": 150.0,
+      "verify_ms": 1004.0,
+      "sweep_ms": 1154.0,
+      "tok_s": {
+        "m1_ar": 2.39,
+        "code_prose": 3.16,
+        "math_short": 5.42,
+        "high_accept": 8.15
+      },
+      "note": "Desktop GPU apps closed + BIOS A-XMP 3200 MT/s"
+    },
+    {
+      "name": "RTX 3060 12GB + DDR4-3200 (Hybrid DFlash-STeP)",
+      "tier": "q4",
+      "fits": true,
+      "regime": "Hybrid VRAM+RAM (DFlash-STeP)",
+      "i_gpu": 13568,
+      "i_cpu": 6400,
+      "vram_used_gib": 11.17,
+      "ram_used_gib": 3.29,
+      "m1_ms": 235.5,
+      "draft_ms": 93.3,
+      "verify_ms": 637.3,
+      "sweep_ms": 730.6,
+      "tok_s": {
+        "m1_ar": 4.25,
+        "code_prose": 5.0,
+        "math_short": 8.55,
+        "high_accept": 12.87
+      },
+      "note": "Hybrid: ~6.8 GiB I_gpu in VRAM + ~3.1 GiB I_cpu in RAM"
+    },
+    {
+      "name": "Free Google Colab Tesla T4 16GB",
+      "tier": "q4",
+      "fits": true,
+      "regime": "100% GPU VRAM",
+      "i_gpu": 19968,
+      "i_cpu": 0,
+      "vram_used_gib": 14.36,
+      "ram_used_gib": 0.0,
+      "m1_ms": 68.8,
+      "draft_ms": 11.8,
+      "verify_ms": 68.8,
+      "sweep_ms": 80.5,
+      "tok_s": {
+        "m1_ar": 14.54,
+        "code_prose": 45.32,
+        "math_short": 77.6,
+        "high_accept": 116.7
+      },
+      "note": "100% VRAM INT4-g128 (fused Triton W4A16)"
+    },
+    {
+      "name": "RTX 4060 Ti 16GB",
+      "tier": "q4",
+      "fits": true,
+      "regime": "100% GPU VRAM",
+      "i_gpu": 19968,
+      "i_cpu": 0,
+      "vram_used_gib": 14.36,
+      "ram_used_gib": 0.0,
+      "m1_ms": 74.8,
+      "draft_ms": 12.7,
+      "verify_ms": 74.8,
+      "sweep_ms": 87.6,
+      "tok_s": {
+        "m1_ar": 13.36,
+        "code_prose": 41.69,
+        "math_short": 71.39,
+        "high_accept": 107.37
+      },
+      "note": "100% VRAM INT4-g128 (Ada Tensor Cores)"
+    },
+    {
+      "name": "RTX 4070 Ti Super 16GB",
+      "tier": "q4",
+      "fits": true,
+      "regime": "100% GPU VRAM",
+      "i_gpu": 19968,
+      "i_cpu": 0,
+      "vram_used_gib": 14.36,
+      "ram_used_gib": 0.0,
+      "m1_ms": 40.1,
+      "draft_ms": 7.4,
+      "verify_ms": 40.1,
+      "sweep_ms": 47.5,
+      "tok_s": {
+        "m1_ar": 24.95,
+        "code_prose": 76.81,
+        "math_short": 131.52,
+        "high_accept": 197.8
+      },
+      "note": "100% VRAM INT4-g128 (high GDDR6X bandwidth)"
+    },
+    {
+      "name": "RTX 3090 24GB",
+      "tier": "q4",
+      "fits": true,
+      "regime": "100% GPU VRAM",
+      "i_gpu": 19968,
+      "i_cpu": 0,
+      "vram_used_gib": 14.36,
+      "ram_used_gib": 0.0,
+      "m1_ms": 32.7,
+      "draft_ms": 6.3,
+      "verify_ms": 32.7,
+      "sweep_ms": 39.1,
+      "tok_s": {
+        "m1_ar": 30.56,
+        "code_prose": 93.46,
+        "math_short": 160.03,
+        "high_accept": 240.69
+      },
+      "note": "100% VRAM INT4-g128 + long KV context"
+    },
+    {
+      "name": "RTX 4090 24GB",
+      "tier": "q4",
+      "fits": true,
+      "regime": "100% GPU VRAM",
+      "i_gpu": 19968,
+      "i_cpu": 0,
+      "vram_used_gib": 14.36,
+      "ram_used_gib": 0.0,
+      "m1_ms": 31.4,
+      "draft_ms": 6.1,
+      "verify_ms": 31.4,
+      "sweep_ms": 37.5,
+      "tok_s": {
+        "m1_ar": 31.86,
+        "code_prose": 97.3,
+        "math_short": 166.6,
+        "high_accept": 250.57
+      },
+      "note": "100% VRAM INT4-g128 + fast prefill"
+    },
+    {
+      "name": "Apple M2 Pro 32GB (Unified)",
+      "tier": "q4",
+      "fits": true,
+      "regime": "Unified GPU (100%)",
+      "i_gpu": 19968,
+      "i_cpu": 0,
+      "vram_used_gib": 14.36,
+      "ram_used_gib": 0.0,
+      "m1_ms": 107.9,
+      "draft_ms": 29.3,
+      "verify_ms": 182.1,
+      "sweep_ms": 211.5,
+      "tok_s": {
+        "m1_ar": 9.27,
+        "code_prose": 17.26,
+        "math_short": 29.55,
+        "high_accept": 44.45
+      },
+      "note": "Unified Metal memory (zero PCIe copy)"
+    },
+    {
+      "name": "Apple M4 Pro 24GB (Unified)",
+      "tier": "q4",
+      "fits": true,
+      "regime": "Unified GPU (100%)",
+      "i_gpu": 19968,
+      "i_cpu": 0,
+      "vram_used_gib": 14.36,
+      "ram_used_gib": 0.0,
+      "m1_ms": 83.9,
+      "draft_ms": 22.9,
+      "verify_ms": 139.3,
+      "sweep_ms": 162.2,
+      "tok_s": {
+        "m1_ar": 11.92,
+        "code_prose": 22.51,
+        "math_short": 38.54,
+        "high_accept": 57.96
+      },
+      "note": "Unified Metal memory (100% INT4-g128 fit)"
+    },
+    {
+      "name": "Apple M4 Max 48GB (Unified)",
+      "tier": "q4",
+      "fits": true,
+      "regime": "Unified GPU (100%)",
+      "i_gpu": 19968,
+      "i_cpu": 0,
+      "vram_used_gib": 14.36,
+      "ram_used_gib": 0.0,
+      "m1_ms": 50.9,
+      "draft_ms": 13.7,
+      "verify_ms": 78.7,
+      "sweep_ms": 92.3,
+      "tok_s": {
+        "m1_ar": 19.63,
+        "code_prose": 39.53,
+        "math_short": 67.69,
+        "high_accept": 101.8
+      },
+      "note": "Unified Metal memory (high bandwidth)"
+    },
+    {
+      "name": "CPU-Only 32GB DDR5-5600 (AVX-512)",
+      "tier": "q4",
+      "fits": true,
+      "regime": "CPU RAM Only",
+      "i_gpu": 0,
+      "i_cpu": 19968,
+      "vram_used_gib": 0.0,
+      "ram_used_gib": 14.31,
+      "m1_ms": 263.0,
+      "draft_ms": 95.1,
+      "verify_ms": 564.8,
+      "sweep_ms": 659.9,
+      "tok_s": {
+        "m1_ar": 3.8,
+        "code_prose": 5.53,
+        "math_short": 9.47,
+        "high_accept": 14.24
+      },
+      "note": "No discrete GPU; full 52L + DFlash-2 in DDR5"
+    }
+  ]
+}

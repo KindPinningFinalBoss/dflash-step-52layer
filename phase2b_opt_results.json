@@ -1,0 +1,173 @@
+{
+  "timestamp_utc": "2026-12-25T23:33:57.611513+00:00",
+  "adapter_used_before_gib": 2.265422821044922,
+  "cpu_avx2_8t_scaling": {
+    "threads": 8,
+    "H": 6656,
+    "I_CPU": 15872,
+    "q4": {
+      "M1": {
+        "M": 1,
+        "iters": 10,
+        "per_layer_ms": 7.648669998161495,
+        "total_52l_ms": 397.7308399043977,
+        "raw_52l_tok_s": 2.514263164104572
+      },
+      "M16": {
+        "M": 16,
+        "iters": 10,
+        "per_layer_ms": 12.398669999674894,
+        "total_52l_ms": 644.7308399830945,
+        "raw_52l_tok_s": 24.816557558220012
+      },
+      "M32": {
+        "M": 32,
+        "iters": 5,
+        "per_layer_ms": 26.08277999679558,
+        "total_52l_ms": 1356.3045598333701,
+        "raw_52l_tok_s": 23.593520915340275
+      },
+      "M48": {
+        "M": 48,
+        "iters": 5,
+        "per_layer_ms": 46.18886000243947,
+        "total_52l_ms": 2401.8207201268524,
+        "raw_52l_tok_s": 19.9848388340429
+      }
+    },
+    "q2_tmac": {
+      "M1": {
+        "M": 1,
+        "iters": 10,
+        "per_layer_ms": 5.783040000824258,
+        "total_52l_ms": 300.7180800428614,
+        "raw_52l_tok_s": 3.325373718326048
+      },
+      "M16": {
+        "M": 16,
+        "iters": 10,
+        "per_layer_ms": 7.436090000555851,
+        "total_52l_ms": 386.67668002890423,
+        "raw_52l_tok_s": 41.37823878803344
+      },
+      "M32": {
+        "M": 32,
+        "iters": 5,
+        "per_layer_ms": 16.716680000536144,
+        "total_52l_ms": 869.2673600278795,
+        "raw_52l_tok_s": 36.81260964287637
+      },
+      "M48": {
+        "M": 48,
+        "iters": 5,
+        "per_layer_ms": 24.786159995710477,
+        "total_52l_ms": 1288.8803197769448,
+        "raw_52l_tok_s": 37.241626909399116
+      }
+    }
+  },
+  "e2e_high_vram_fit": {
+    "q2_tmac": {
+      "tier": "q2_tmac",
+      "threads": 8,
+      "vram_mode": "fit",
+      "vram_used_gib": 4.578444004058838,
+      "vram_budget_gib": 4.6021575927734375,
+      "gpu_placed_count": 162,
+      "cpu_overflow_count": 78,
+      "a03_math_parity": {
+        "prompt": "What is the derivative of x^2 sin(x)?",
+        "date_override": "2026-12-24",
+        "kl": 2.6658067326934543e-06,
+        "cos": 0.9947782754898071,
+        "max_abs": 5.160308837890625,
+        "top1_ref": 328,
+        "top1_cur": 328,
+        "top1_match": true,
+        "top5_overlap": 4,
+        "prefill_s": 10.689364200021373
+      },
+      "prompts": {
+        "P0_math": {
+          "prompt": "What is 2+2? Answer briefly.",
+          "max_new_tokens": 64,
+          "prefill_s": 10.928875200013863,
+          "draft_ms": 140.95842499955324,
+          "verify_ms": 966.7714999959571,
+          "sum_ms": 1107.7299249955104,
+          "sweeps": 4,
+          "generated_tokens": 20,
+          "mean_accepted_per_sweep": 4.75,
+          "mean_published_per_sweep": 4.75,
+          "decode_tok_s": 4.288048822026047,
+          "user_output": "4"
+        },
+        "P4_code": {
+          "prompt": "Write a Python binary search function with type hints and docstrings.",
+          "max_new_tokens": 128,
+          "prefill_s": 11.803885100001935,
+          "draft_ms": 156.7057685718672,
+          "verify_ms": 1155.3576657141093,
+          "sum_ms": 1312.0634342859764,
+          "sweeps": 35,
+          "generated_tokens": 128,
+          "mean_accepted_per_sweep": 2.742857142857143,
+          "mean_published_per_sweep": 3.6285714285714286,
+          "decode_tok_s": 2.7655457302993076,
+          "user_output": "```python\nfrom"
+        }
+      }
+    },
+    "q4": {
+      "tier": "q4",
+      "threads": 7,
+      "vram_mode": "fit",
+      "vram_used_gib": 4.814100742340088,
+      "vram_budget_gib": 4.825321197509766,
+      "gpu_placed_count": 174,
+      "cpu_overflow_count": 66,
+      "a03_math_parity": {
+        "prompt": "What is the derivative of x^2 sin(x)?",
+        "date_override": "2026-12-24",
+        "kl": 1.9198521385987988e-06,
+        "cos": 0.9975332617759705,
+        "max_abs": 4.127920627593994,
+        "top1_ref": 328,
+        "top1_cur": 328,
+        "top1_match": true,
+        "top5_overlap": 4,
+        "prefill_s": 13.687973499996588
+      },
+      "prompts": {
+        "P0_math": {
+          "prompt": "What is 2+2? Answer briefly.",
+          "max_new_tokens": 64,
+          "prefill_s": 13.348368299979484,
+          "draft_ms": 159.70614999969257,
+          "verify_ms": 1420.9976499987533,
+          "sum_ms": 1580.703799998446,
+          "sweeps": 4,
+          "generated_tokens": 30,
+          "mean_accepted_per_sweep": 6.25,
+          "mean_published_per_sweep": 7.25,
+          "decode_tok_s": 4.586564541697899,
+          "user_output": "4"
+        },
+        "P4_code": {
+          "prompt": "Write a Python binary search function with type hints and docstrings.",
+          "max_new_tokens": 128,
+          "prefill_s": 15.725108500017086,
+          "draft_ms": 163.49813636484078,
+          "verify_ms": 1444.452139392855,
+          "sum_ms": 1607.9502757576959,
+          "sweeps": 33,
+          "generated_tokens": 128,
+          "mean_accepted_per_sweep": 2.8484848484848486,
+          "mean_published_per_sweep": 3.8484848484848486,
+          "decode_tok_s": 2.3934103600755763,
+          "user_output": ""
+        }
+      }
+    }
+  }
+}

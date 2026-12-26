@@ -1,0 +1,79 @@
+{
+  "timestamp_utc": "2026-12-26T02:02:10+00:00",
+  "environment": {
+    "python": "3.13.18",
+    "pytorch": "2.14.1+cu130",
+    "gpu": "Tesla T4",
+    "vram_total_gib": 14.56,
+    "compute_capability": "7.5"
+  },
+  "weight_load": {
+    "mode": "HF_STREAM",
+    "elapsed_s": 1518.9,
+    "repack_col_i32_elapsed_s": 131.5,
+    "gpu_tensors": 208,
+    "cpu_overflow": 0,
+    "vram_allocated_all_gpu_gib": 14.079,
+    "vram_free_gib": 0.181
+  },
+  "naive_scalar_triton_baseline": {
+    "lm_head_m1_ms": 47.46,
+    "lm_head_m1_gbps": 14.2,
+    "lm_head_m16_ms": 89.62,
+    "lm_head_m16_gbps": 7.5,
+    "L0_qkvg_m1_ms": 5.67,
+    "L0_gu_m1_ms": 25.04,
+    "L0_dn_m1_ms": 5.81,
+    "P0_math_m1_ar_tok_s": 0.30,
+    "P0_math_chain_tok_s": 0.62,
+    "P0_math_tree_tok_s": 0.54,
+    "P0_math_best_first_T16_tok_s": 0.80
+  },
+  "coalesced_col_i32_triton": {
+    "kernels": {
+      "L0_qkvg": {"M1": {"ms": 0.31, "gbps": 92.9}, "M16": {"ms": 1.93, "gbps": 15.0}},
+      "L0_gu": {"M1": {"ms": 1.05, "gbps": 126.3}, "M16": {"ms": 8.05, "gbps": 16.5}},
+      "L0_dn": {"M1": {"ms": 0.89, "gbps": 74.5}, "M16": {"ms": 2.33, "gbps": 28.5}},
+      "lm_head": {"M1": {"ms": 3.32, "gbps": 202.3}, "M16": {"ms": 19.43, "gbps": 34.6}}
+    },
+    "speedup_vs_naive_triton": {
+      "lm_head_m1": 14.3,
+      "L0_qkvg_m1": 18.3,
+      "L0_gu_m1": 23.8,
+      "P0_math_m1_ar": 32.1,
+      "P0_math_best_first_T16": 14.6
+    },
+    "five_prompts": {
+      "P0_math": {
+        "m1_ar": {"tok_s": 9.637, "prefill_s": 4.227, "draft_ms": 0.0, "verify_ms": 103.76, "sweeps": 47, "mean_accepted": 0.0, "user": "4"},
+        "chain": {"tok_s": 9.109, "prefill_s": 4.338, "draft_ms": 100.14, "verify_ms": 415.81, "sweeps": 10, "mean_accepted": 4.1, "user": "4"},
+        "tree": {"tok_s": 9.399, "prefill_s": 4.404, "draft_ms": 75.92, "verify_ms": 424.15, "sweeps": 10, "mean_accepted": 4.1, "user": "4"},
+        "best_first_T16": {"tok_s": 11.661, "prefill_s": 4.483, "draft_ms": 72.64, "verify_ms": 431.18, "sweeps": 8, "mean_accepted": 5.375, "user": "4"}
+      },
+      "P1_math": {
+        "m1_ar": {"tok_s": 8.964, "prefill_s": 4.451, "draft_ms": 0.0, "verify_ms": 111.56, "sweeps": 47, "mean_accepted": 0.0, "user": "6"},
+        "chain": {"tok_s": 8.313, "prefill_s": 4.579, "draft_ms": 72.92, "verify_ms": 441.06, "sweeps": 11, "mean_accepted": 3.636, "user": "6"},
+        "tree": {"tok_s": 10.09, "prefill_s": 4.626, "draft_ms": 73.94, "verify_ms": 443.62, "sweeps": 9, "mean_accepted": 4.667, "user": "6"},
+        "best_first_T16": {"tok_s": 11.277, "prefill_s": 4.666, "draft_ms": 74.91, "verify_ms": 446.08, "sweeps": 8, "mean_accepted": 5.375, "user": "6"}
+      },
+      "P2_logic": {
+        "m1_ar": {"tok_s": 8.558, "prefill_s": 4.63, "draft_ms": 0.0, "verify_ms": 116.85, "sweeps": 95, "mean_accepted": 0.0, "user": "No, because 2 is less than 3."},
+        "chain": {"tok_s": 10.402, "prefill_s": 4.764, "draft_ms": 78.38, "verify_ms": 458.83, "sweeps": 17, "mean_accepted": 4.882, "user": "No, because 2 is less than 3."},
+        "tree": {"tok_s": 12.5, "prefill_s": 4.879, "draft_ms": 77.27, "verify_ms": 465.59, "sweeps": 14, "mean_accepted": 6.143, "user": "No, because 2 is less than 3."},
+        "best_first_T16": {"tok_s": 11.71, "prefill_s": 4.919, "draft_ms": 78.05, "verify_ms": 462.82, "sweeps": 15, "mean_accepted": 6.067, "user": "No, because 2 is less than 3."}
+      },
+      "P3_essay": {
+        "m1_ar": {"tok_s": 8.282, "prefill_s": 4.76, "draft_ms": 0.0, "verify_ms": 120.74, "sweeps": 127, "mean_accepted": 0.0, "user": "Cows are large, domesticated hoofed mammals best known for their gentle temperament, sturdy build, and distinctive black-and-white or brown coats. Native to South Asia, they were domesticated thousands of years ago and"},
+        "chain": {"tok_s": 5.652, "prefill_s": 4.752, "draft_ms": 76.96, "verify_ms": 458.02, "sweeps": 42, "mean_accepted": 2.071, "user": "Cows are large, domesticated hoofed mammals best known for their gentle temperament, sturdy build, and distinctive black-and-white or brown coats. Native to South Asia, they were domesticated thousands of years ago and"},
+        "tree": {"tok_s": 5.644, "prefill_s": 4.795, "draft_ms": 75.47, "verify_ms": 460.25, "sweeps": 42, "mean_accepted": 2.071, "user": "Cows are large, domesticated hoofed mammals best known for their gentle temperament, sturdy build, and distinctive black-and-white or brown coats. Native to South Asia, they were domesticated thousands of years ago and"},
+        "best_first_T16": {"tok_s": 6.592, "prefill_s": 4.787, "draft_ms": 76.71, "verify_ms": 458.46, "sweeps": 36, "mean_accepted": 2.583, "user": "Cows are large, domesticated hoofed mammals best known for their gentle temperament, sturdy build, and distinctive black-and-white or brown coats. Native to South Asia, they were domesticated thousands of years ago and"}
+      },
+      "P4_code": {
+        "m1_ar": {"tok_s": 8.234, "prefill_s": 4.722, "draft_ms": 0.0, "verify_ms": 121.45, "sweeps": 127, "mean_accepted": 0.0, "user": "Here is a Python binary search function with type hints and docstrings:\n\n```python\nfrom typing import List, TypeVar\n\nT = TypeVar(\"T\")\n\ndef binary_search(sorted_list: List[T], target: T) -> int:\n    \"\"\"\n    Search for a target value in a sorted list using binary search.\n\n    Args:\n        sorted_list:"},
+        "chain": {"tok_s": 8.797, "prefill_s": 4.782, "draft_ms": 74.96, "verify_ms": 459.72, "sweeps": 27, "mean_accepted": 3.778, "user": "Here is a Python binary search function with type hints and docstrings:\n\n```python\nfrom typing import List, TypeVar\n\nT = TypeVar(\"T\")\n\ndef binary_search(sorted_list: List[T], target: T) -> int:\n    \"\"\"\n    Search for a target value in a sorted list using binary search.\n\n    Args:\n        sorted_list:"},
+        "tree": {"tok_s": 11.282, "prefill_s": 4.816, "draft_ms": 76.11, "verify_ms": 459.94, "sweeps": 21, "mean_accepted": 5.143, "user": "Here is a Python binary search function with type hints and docstrings:\n\n```python\nfrom typing import List, TypeVar\n\nT = TypeVar(\"T\")\n\ndef binary_search(sorted_list: List[T], target: T) -> int:\n    \"\"\"\n    Search for a target value in a sorted list using binary search.\n\n    Args:\n        sorted_list:"},
+        "best_first_T16": {"tok_s": 12.489, "prefill_s": 4.807, "draft_ms": 77.28, "verify_ms": 457.92, "sweeps": 19, "mean_accepted": 5.789, "user": "Here is a Python binary search function with type hints and docstrings:\n\n```python\nfrom typing import List, TypeVar\n\nT = TypeVar(\"T\")\n\ndef binary_search(sorted_list: List[T], target: T) -> int:\n    \"\"\"\n    Search for a target value in a sorted list using binary search.\n\n    Args:\n        sorted_list:"}
+      }
+    }
+  }
+}

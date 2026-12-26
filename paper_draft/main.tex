@@ -1,0 +1,442 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.72in]{geometry}
+\emergencystretch=1.5em
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{siunitx}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{balance}
+\usepackage{enumitem}
+\graphicspath{{figures/}}
+\setlist[itemize]{leftmargin=1.2em,topsep=2pt,itemsep=1pt}
+\setlist[enumerate]{leftmargin=1.4em,topsep=2pt,itemsep=1pt}
+
+\newcommand{\gib}{\,\mathrm{GiB}}
+\newcommand{\toks}{\,\mathrm{tok/s}}
+
+\title{\textbf{When You Cannot Shrink a 28B Dense Model:\\
+Asymmetric 4-Bit/2-Bit Heterogeneous Speculative Verification\\
+and Four Negative Laws for 8\,GB GPUs}}
+
+\author{Samrat Kafle\\
+Independent Researcher \quad $\cdot$ \quad Graduate Student, University of the Cumberlands}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Running a 27.85B-parameter dense transformer (Muse Glimmer 1.5, 52 decoder
+layers) without collapsing reasoning quality on a legacy 8\,GB Polaris GPU
+(Radeon RX~570, \texttt{gfx803}, no CUDA) paired with DDR4-2400 system RAM
+hits a severe memory wall: unmodified BF16 NVMe streaming achieves only
+\textbf{0.030\toks} (\texttt{03b} double-buffered AVX2 baseline), and adding
+DFlash-2 speculative verification over BF16 NVMe reaches
+\textbf{0.061--0.073\toks} (\texttt{04} baseline). We present
+\textbf{\textsc{DFlash-STeP}}, an auditable 52-layer heterogeneous engine
+combining vertical activation-aware \textsc{SwiGLU} column splitting
+($I_{\mathrm{gpu}}=4{,}096$ in VRAM, $I_{\mathrm{cpu}}=15{,}872$ in DDR4),
+custom full-rate Polaris OpenCL \texttt{v\_mad\_f32} INT4-g128 kernels,
+persistent CCX-pinned Zen~2 AVX2 \texttt{Q4$\times$Q8} and
+100\%-active \texttt{Q2\_Hadamard256 T-MAC} kernels, and untrimmed 5-layer
+DFlash-2 speculative tree verification. Across the full 25-prompt
+\texttt{table3} benchmark, our \texttt{08\_q4} recipe achieves
+\textbf{Mean KL $= 2.037\times10^{-5}$} (\textbf{37\% lower} than the
+published BF16-head \texttt{INT4 g=256} baseline) with \textbf{24/24} exact
+math prefix parity, while delivering \textbf{80$\times$--154$\times$} speedup
+over \texttt{03b} (\textbf{33$\times$--63$\times$} over \texttt{04}) at
+2.39--4.59\toks{} in archived 4.81\gib{} VRAM \texttt{fit} mode. Beyond
+positive speedups, we establish four reproducible negative laws, isolate a
+non-Lipschitz \texttt{lrintf()} cascade in \texttt{W4A8} speculative
+verification, disclose a widely overlooked structural-prefix evaluation
+pitfall (\texttt{top1\_ref=328} on 25/25 prompts), and validate full
+52-layer residency (14.08/14.56\gib{}) on a free Google Colab Tesla~T4 GPU.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Sparse Mixture-of-Experts (MoE) models with 3B active parameters routinely run
+on consumer hardware because only a fraction of weights touch memory per token.
+Dense 28B--30B models do not share that luxury. Muse Glimmer~1.5 pairs 52
+dense decoder layers ($H=6{,}656$, $d_{\mathrm{ff}}=19{,}968$, 32 query / 2 KV
+GQA heads, head dimension 128, 39 local 2048-window RoPE + 13 full-attention
+NoPE layers, 202,048 vocabulary) with an untrimmed 5-layer, 2.77B-parameter
+DFlash-2 block-diffusion drafter~\cite{muse-glimmer,dflash2}. Even at 4-bit
+precision (\texttt{INT4-g128}, FP16 scales), the active text trunk plus
+\texttt{lm\_head} and DFlash-2 requires \textbf{14.01\gib{}} of weights
+($\sim$14.36\gib{} with minimal KV/scratch)---nearly double the usable VRAM
+ceiling of an 8\,GB GPU under Windows WDDM ($\le$6.80\gib{}).
+
+Prior work established exact BF16 NVMe layer streaming on this same
+machine~\cite{glimmer8gb}: 0.030\toks{} with double-buffered AVX2
+(\texttt{03b}) and 0.061--0.073\toks{} with DFlash-2 (\texttt{04}). That
+preserves exact weights but is unusable interactively. Conversely, severing
+the 52-layer verifier and running standalone 5-layer DFlash-2 with a trained
+pre-RoPE KV bridge reaches 215--224\toks{} on RX~570 DirectML yet collapses on
+elementary arithmetic ($2+2\rightarrow 7$, $2>3\rightarrow$ babble).
+
+This paper investigates how far we can push \emph{exact, full 52-layer}
+heterogeneous inference on an 8\,GB Polaris GPU + Ryzen~7 3700X (DDR4-2400)
+while documenting every engineering trap and negative result honestly. Our
+five citable contributions are:
+\begin{enumerate}
+  \item \textbf{Asymmetric 4-Bit/2-Bit Hadamard \textsc{STeP} Shielding.}
+  Shielding \texttt{lm\_head}, all 52 Gated-GQA attention layers, and the top
+  20.5\% post-norm-salient FFN channels ($I_{\mathrm{gpu}}=4{,}096$) at
+  \texttt{INT4-g128} lowers 25-prompt \texttt{table3} Mean KL by 37\% versus
+  BF16-head \texttt{INT4 g=256} ($2.037\times10^{-5}$ vs.\
+  $3.252\times10^{-5}$). Rotating the remaining 79.5\% cold channels with
+  Walsh--Hadamard $H_{256}$ before 2-bit T-MAC cuts DDR4 traffic by 41\%
+  (168$\rightarrow$99\,MB/layer) with Mean KL $=6.976\times10^{-5}$ and clean
+  math/logic/essay/code outputs.
+  \item \textbf{The Compute-vs-Acceptance Roofline Law.}
+  Measured batch scaling shows our Zen~2 \texttt{Q2\_TMAC} kernel computes all
+  52 layers at \textbf{41.4 raw\toks{}} at $M=16$ (36.8--37.2 raw\toks{} at
+  $M=32$--48), yet end-to-end decode yields 2.4--6.3\toks{} because speculative
+  rejection discards 70--80\% of verified tokens.
+  \item \textbf{Four Controlled Negative Laws.}
+  We systematically refute standalone 5L drafting, runtime
+  $W_{\mathrm{gate}}$-screened sparse \texttt{Q2} capsules, VRAM-only
+  52-layer \textsc{STeP-Cascade} drafting (33.8\% held-out top-1 despite
+  0.9686 per-layer cosine), and wide blind trees ($T=32,48$). By contrast,
+  Best-First $T=16$ (\texttt{bf\_T16}) lifts prose speed \textbf{+37.5\%} at
+  zero extra VRAM.
+  \item \textbf{The \texttt{W4A8} Non-Lipschitz \texttt{lrintf()} Cascade.}
+  Layer-by-layer isolation proves bit-exact kernels can still flip near-tie
+  greedy tokens across \texttt{chain} vs.\ \texttt{tree} batch histories when
+  discontinuous INT8 activation rounding amplifies a $5.84\times10^{-6}$
+  batch-position diff at \texttt{L00} to $2.042$ by \texttt{L51}.
+  \item \textbf{Structural-Prefix Evaluation Pitfall \& Live T4 Validation.}
+  We show \texttt{table3}'s prompt wrapper induces BF16 to emit routing token
+  \texttt{" to"} (\texttt{id}=328) on 25/25 prompts (margin 8.38--15.41),
+  making full-vocab KL and multi-token generation the real quality gates.
+  We also validate 100\% 52L residency (14.08/14.56\gib{}) on a free Google
+  Colab Tesla~T4 across all 20 prompt$\times$topology runs, lifting live
+  speed by \textbf{14.3$\times$--32.1$\times$} via coalesced \texttt{col\_i32}
+  Triton W4A16 kernels (up to \textbf{12.50\toks{}}).
+\end{enumerate}
+
+\section{Hardware Physics and Compiler Traps}
+\label{sec:physics}
+
+Our primary testbed is an AMD Radeon RX~570 8\,GB (\texttt{Ellesmere},
+\texttt{gfx803}, 32~CUs @ 1268\,MHz, 224\,GB/s GDDR5, DirectML/OpenCL only),
+an AMD Ryzen~7 3700X (8C/16T, two 4-core Zen~2 CCX complexes with 16\,MB L3
+each, AVX2/FMA), and $2\times16$\gib{} DDR4 currently running at 2400\,MT/s
+(BIOS A-XMP disabled; $\sim$25.2\,GB/s measured peak). Four non-obvious
+hardware traps dominated early latency:
+
+\begin{itemize}
+  \item \textbf{Polaris \texttt{v\_fma\_f32} (1/4-rate) vs.\ \texttt{v\_mad\_f32} (full-rate).}
+  Generic OpenCL builds emit \texttt{v\_fma\_f32}, capping \texttt{gfx803} at
+  one-quarter compute throughput. Compiling our zero-SDK OpenCL kernel
+  (\texttt{gpu\_opencl\_q4.c}) with \texttt{-cl-mad-enable} and wavefront-64
+  coalesced 256-byte bursts restores full-rate \texttt{v\_mad\_f32}
+  (5.19\,TFLOP/s), reaching \textbf{190.3\,GB/s} (85\% GDDR5 peak) on the
+  202,048-vocab \texttt{lm\_head} at $M=1$ (3.64\,ms).
+  \item \textbf{Zen~2 OpenMP Spin Contention.}
+  PyTorch's default 8-thread OpenMP pool aggressively spun on the same cores
+  as our persistent CCX-pinned \texttt{g\_pool} worker threads. Setting
+  \texttt{torch.set\_num\_threads(1)} alongside a persistent 32B-aligned
+  \texttt{ScratchBuf} pool removed $\sim$170\,ms/sweep of FFN contention and
+  $\sim$37\,ms/sweep of norm overhead.
+  \item \textbf{Zen~2 BF16 Grouped Convolution Fallback.}
+  DFlash-2 executes 10 dynamic grouped depthwise convolution projections
+  ($[1{,}664, 6{,}656]$). Running them in BF16 on Zen~2 (no AVX-512 BF16) cost
+  375.5\,ms/sweep on a single thread. Packing them in-memory to
+  \texttt{INT4-g128} on the RX~570 (+55\,MB VRAM, FP32 \texttt{\_conv}) cut
+  total draft time $\sim$4$\times$ (498$\rightarrow$122--160\,ms).
+  \item \textbf{WDDM Zero-Spill Budget Guard.}
+  Exceeding $\sim$7.0\gib{} dedicated VRAM on Windows causes WDDM to spill
+  silently into Shared GPU Memory over PCIe. Our runtime queries
+  \texttt{Dedicated Usage} before allocation and cleanly overflows excess
+  \texttt{Q4} tensors to CPU \texttt{Q4$\times$Q8} (\texttt{--vram-mode fit})
+  with verified $+0.0$\,MiB Shared spill.
+\end{itemize}
+
+\section{\textsc{DFlash-STeP} Architecture}
+\label{sec:arch}
+
+\subsection{Exact Vertical \textsc{SwiGLU} Column Split}
+Because $\mathrm{SwiGLU}(x) = (\mathrm{SiLU}(xW_{\mathrm{gate}}) \odot (xW_{\mathrm{up}}))W_{\mathrm{down}}$
+contains an element-wise $\mathrm{SiLU}$ nonlinearity, orthogonal rotations
+cannot be applied across intermediate channels. Following~\cite{step,powerinfer}, we
+rank intermediate channels $j\in\{0,\dots,d_{\mathrm{ff}}-1\}$ per layer $L$
+offline via post-norm-aware activation saliency over 659 calibration tokens
+(4 chat sequences, \texttt{pack\_52layers.py}):
+\begin{equation}
+  s_{L,j} = \mathbb{E}\!\left[\left|\mathrm{SiLU}(g_{L,j})\cdot u_{L,j}\right|\right]
+  \cdot \left\|(1 + w^{\mathrm{post}}_{L}) \odot W_{L,\mathrm{down}}[:, j]\right\|_2.
+\end{equation}
+Partitioning $\{0,\dots,d_{\mathrm{ff}}-1\} = I_{\mathrm{gpu}} \sqcup I_{\mathrm{cpu}}$
+with $I_{\mathrm{gpu}}=4{,}096$ (20.5\% of channels, capturing 31.3\%--47.2\%
+of saliency: \texttt{L00}=47.2\%, \texttt{L01}=45.1\%, \texttt{L51}=43.5\%)
+makes every layer strictly additive before \texttt{post\_feedforward\_layernorm}:
+\begin{equation}
+  y_L(u) = \mathrm{Norm}_{\mathrm{post}}\!\Big(\mathrm{FFN}_{L,I_{\mathrm{gpu}}}(u)
+  + \mathrm{FFN}_{L,I_{\mathrm{cpu}}}(u)\Big).
+\end{equation}
+We keep \texttt{embed\_tokens} as an $O(1)$ mmap row lookup ($\le$16 rows per
+sweep, zero runtime layer-weight SSD reads). On the RX~570, priority VRAM
+placement reserves \texttt{lm\_head} (0.646\gib{}), untrimmed 5L DFlash-2 +
+10 \texttt{FastDFlashGroupedConv} projections (1.280\gib{}), all 52 target
+attention layers (2.127\gib{}), and paired $I_{\mathrm{gpu}}$ FFN splits
+(2.042\gib{}), totaling \textbf{6.11\gib{}} across 240 GPU tensors inside a
+6.25\gib{} budget (\texttt{--vram-mode full}).
+
+\subsection{Asymmetric CPU Tail Kernels: \texttt{Q4$\times$Q8} and \texttt{Q2\_H256 T-MAC}}
+Our persistent C++ AVX2/FMA morsel engine (\texttt{cpu\_avx2\_morsel.c})
+provides two exact dense tails for $I_{\mathrm{cpu}}=15{,}872$ using hybrid
+spin + \texttt{WaitOnAddress} synchronization and lock-free atomic work
+stealing:
+\begin{itemize}
+  \item \textbf{\texttt{q4} tier (\texttt{Q4$\times$Q8-g128}):} 168.4\,MB/layer,
+  symmetric signed INT4 weights dotted against per-group INT8 activations.
+  \item \textbf{\texttt{q2\_tmac} tier (\texttt{Q2\_Hadamard256 T-MAC}):}
+  99.0\,MB/layer (\textbf{41\% smaller}), rotating weights (and
+  $W_{\mathrm{down}}$ along both axes) with normalized Walsh--Hadamard
+  $H_{256}$ prior to 2-bit Lloyd--Max quantization and table-lookup
+  accumulation via 16B \texttt{\_mm256\_broadcastsi128\_si256}
+  LUTs~\cite{tmac,quipsharp}.
+\end{itemize}
+
+\subsection{Untrimmed 5L DFlash-2 and Speculative Trees}
+We retain the unmodified 5-layer DFlash-2 drafter tapping target hidden
+residuals at layers $[1, 13, 25, 37, 49]$ and scoring candidate paths through
+its low-rank predecessor/successor bilinear codebook over the top-16
+\texttt{lm\_head} unary logits. We compare linear chains (\texttt{chain}),
+early-fork bilinear trees (\texttt{tree}, $T=16$), and log-probability
+Best-First heap trees (\texttt{best\_first\_T16}). During verification, all
+winning ancestors compact in-place in pre-allocated KV caches, and
+\texttt{final\_norm} uses exact weighted \texttt{rms\_norm} ($w$, fixing an
+earlier \texttt{centered\_rms\_norm} $1+w$ bug that reduced \texttt{q4}
+\texttt{A\_03\_math} KL from $2.846\times10^{-6}$ to $2.195\times10^{-6}$).
+
+\section{Evaluation and Quality Parity}
+\label{sec:eval}
+
+All primary numbers derive verbatim from archived artifacts:
+\texttt{phase1\_results.json}, \texttt{phase2\_audit\_results.json},
+\texttt{phase2b\_opt\_results.json}, \texttt{table3\_08\_audit.json},
+\texttt{step\_cascade\_probe.json}, and \texttt{results/table1\_summary.csv}.
+An exact unmodified BF16 sentinel check against
+\texttt{results/parity/A\_03\_math.pt} (UTC date-pinned to
+\texttt{2026-12-24}) yields $\max|\Delta|=0.000000$ and exact top-1 match.
+
+\input{../paper_tables.tex}
+
+\paragraph{Quantization Drift (\autoref{tab:table3_drift} \& \autoref{fig:quality_cascade}A).}
+Across all 25 prompts of \texttt{03b\_quant\_drift.py}, \texttt{08\_q4}
+achieves \textbf{Mean KL $= 2.037\times10^{-5}$} and
+$\max|\Delta|=8.2724$---improving by \textbf{37\%} and \textbf{26\%} over
+published BF16-head \texttt{03b\_int4} ($3.252\times10^{-5}$, $11.1875$) even
+while quantizing \texttt{lm\_head} to \texttt{INT4-g128}. Compressing 79.5\%
+of every FFN to 2-bit \texttt{Q2\_H256 T-MAC} retains
+Mean KL $=6.976\times10^{-5}$ with 0/25 flips.
+
+\paragraph{Structural-Prefix Evaluation Pitfall.}
+Because \texttt{table3}'s chat wrapper ends at \texttt{<|start|>assistant},
+unmodified BF16 emits Glimmer's mandatory routing token \texttt{" to"}
+(\texttt{id}=328, starting \texttt{" to=self<|message|>"}) on \textbf{all
+25/25 prompts} with a post-softcap logit margin of 8.38--15.41 (mean 12.68).
+Position-0 top-1 flip rate can therefore mask downstream semantic drift (e.g.,
+\texttt{08\_q2\_tmac} matches only 3/24 prefix tokens on \texttt{factual}
+while \texttt{08\_q4} matches 19/24 on \texttt{factual} and \textbf{24/24} on
+\texttt{math}). We advocate reporting full-vocab Mean KL alongside
+multi-token exact-prefix parity.
+
+\paragraph{End-to-End Speed (\autoref{tab:e2e_speed} \& \autoref{tab:kernels}).}
+In archived \texttt{fit} mode with desktop apps occupying $\sim$2.2\gib{}
+VRAM, \texttt{08\_q4} (4.81\gib{}, 7T) reaches \textbf{4.59\toks{}} on
+\texttt{2+2} (\texttt{A\_03\_math} KL $=1.920\times10^{-6}$,
+$\cos=0.997533$) and \textbf{2.39\toks{}} on Python \texttt{binary\_search}
+---an \textbf{80$\times$--154$\times$} speedup over \texttt{03b}
+(0.030\toks{}) and \textbf{33$\times$--63$\times$} over \texttt{04}
+(0.061--0.073\toks{}). On all five mandatory prompts (\texttt{2+2},
+\texttt{3+3}, \texttt{2>3}, two-paragraph cow essay, typed Python binary
+search), both \texttt{q4} and \texttt{q2\_tmac} produce coherent, factually
+correct outputs. (An earlier interactive session with 5.36\gib{} free VRAM
+observed 5.98\toks{} on \texttt{q4} and 5.07\toks{} on \texttt{q2\_tmac}.)
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig1_vram_cliff_and_roofline.pdf}
+  \caption{(A) Calibrated cross-machine decode throughput across 12 systems
+  (\texttt{q4} tier, \texttt{hardware\_predictions.json}), highlighting the
+  sharp \textbf{14.4\gib{} VRAM cliff} separating hybrid VRAM+RAM systems
+  (2.5--13\toks{}) from 100\% GPU-resident W4A16 systems (42--167\toks{}).
+  (B) Compute-vs-Acceptance Roofline Law on Ryzen~7 3700X DDR4-2400: raw 52L
+  CPU compute reaches \textbf{41.4\toks{}} (\texttt{Q2\_TMAC}, $M=16$), yet
+  published decode stalls at 2.39--4.59\toks{} due to speculative rejection.}
+  \label{fig:vram_roofline}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig2_negative_ablations.pdf}
+  \caption{(A) Controlled speculative tree topology and \textsc{STeP-Cascade}
+  ablation (\texttt{q2\_tmac}, \texttt{step\_cascade\_probe.json}):
+  \texttt{bf\_T16} lifts prose essay throughput \textbf{+37.5\%} at zero extra
+  VRAM, while wide trees ($T=32,48$) and VRAM-only \textsc{STeP-Cascade}
+  degrade sharply. (B) Dense vs.\ runtime-screened sparse \texttt{Q2} CPU FFN
+  latency at $M=16$ (8T): screening is both \emph{slower} and \emph{lossier}.}
+  \label{fig:ablations}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig3_quality_and_cascade.pdf}
+  \caption{(A) Full 25-prompt \texttt{table3} Mean KL divergence vs.\
+  unmodified BF16 (log scale). \texttt{08\_q4} beats published BF16-head
+  \texttt{03b\_int4} by 37\%. (B) Layer-by-layer amplification of a
+  $5.84\times10^{-6}$ batch-position rounding diff at \texttt{L00} through
+  discontinuous \texttt{lrintf()} INT8 activation quantization, reaching
+  $|\Delta x|=2.042$ by \texttt{L51}.}
+  \label{fig:quality_cascade}
+\end{figure*}
+
+\section{Four Negative Laws and the \texttt{W4A8} Cascade}
+\label{sec:negatives}
+
+Because negative results prevent wasted engineering cycles, we report four
+controlled failures (\autoref{tab:ablations}, \autoref{fig:ablations}):
+
+\begin{enumerate}
+  \item \textbf{Standalone 5L DFlash-2 Fails Reasoning.}
+  Running DFlash-2 alone via a pre-RoPE KV bridge achieves 215--224\toks{} on
+  RX~570 DirectML yet fails arithmetic ($2+2\rightarrow 7$) and produces
+  out-of-distribution template babble.
+  \item \textbf{Runtime-Screened Sparse \texttt{Q2} Capsules Lose Twice.}
+  At $M=16$ across 8 Zen~2 threads, disjoint token activations destroy cache
+  locality: screening 30\% or 50\% of $I_{\mathrm{cpu}}$ takes
+  \textbf{31.26 / 46.82\,ms/layer} versus \textbf{7.44\,ms/layer} for dense
+  \texttt{Q2\_TMAC}, while degrading residual cosine from \textbf{0.9944} to
+  \textbf{0.988 / 0.984}.
+  \item \textbf{VRAM-Only 52L Drafting (\textsc{STeP-Cascade}) Collapses.}
+  Using only $I_{\mathrm{gpu}}$ with a rank-32 dual-ridge adapter achieves
+  0.9686 per-layer FFN cosine (0.9487 raw), yet 52-layer compounding error
+  collapses held-out end-to-end top-1 agreement to \textbf{33.8\%} (top-5
+  64.2\%), yielding only \textbf{1.05--1.27\toks{}} ($A_{\mathrm{eff}}=1.91$--$2.38$).
+  Even speculative \emph{drafting} requires the exact $I_{\mathrm{cpu}}$ tail.
+  \item \textbf{Wide Blind Trees ($T=32, 48$) Trigger a Verify Tax.}
+  Relative to \texttt{bf\_T16}, widening to $T=32$ or $T=48$ barely moves
+  $A_{\mathrm{eff}}$ (math: $6.33\rightarrow 6.33$, essay:
+  $3.50\rightarrow 3.71$, code: $3.94\rightarrow 4.20$ / $3.94$) while
+  tripling verify latency (843--958$\rightarrow$2,437--2,611\,ms). Conversely,
+  switching from \texttt{cur\_T16} to \textbf{Best-First \texttt{bf\_T16}}
+  lifts prose essay speed \textbf{+37.5\%} (2.61$\rightarrow$3.59\toks{}).
+\end{enumerate}
+
+\paragraph{Non-Lipschitz \texttt{W4A8} \texttt{lrintf()} Cascade (\autoref{fig:quality_cascade}B).}
+On \texttt{P4}, \texttt{chain} and \texttt{tree} occasionally flipped a
+near-tie greedy token (\texttt{' List'} vs.\ \texttt{' list'}). Controlled
+isolation proved zero kernel bug: \texttt{causal} vs.\ explicit
+\texttt{tree\_mask} matched to $0.000\times10^{0}$, \texttt{lm\_head}
+$M=16$ vs.\ $M=1$ matched to $0.000\times10^{0}$, and single-layer
+\texttt{L00} differed by $\le 2.86\times10^{-6}$ (GPU) / $0.0$ (CPU).
+Tracing real activations across all 52 layers revealed that discontinuous
+\texttt{lrintf(x/s)} INT8 activation rounding amplifies a $5.84\times10^{-6}$
+rounding diff at \texttt{L00} to $9.32\times10^{-5}$ (\texttt{L01}),
+$3.90\times10^{-3}$ (\texttt{L02}), $0.320$ (\texttt{L19}), $1.029$
+(\texttt{L27}), and \textbf{2.042} (\texttt{L51}). This is an intrinsic
+property of \texttt{W4A8} speculative verification, not a runtime bug.
+
+\section{Cross-Machine Roofline and Live Colab T4}
+\label{sec:t4}
+
+Using our calibrated byte/FLOP solver (\texttt{predict\_hardware.py},
+validated to \textbf{$-6.0\%$} error on \texttt{q4} 4.81\gib{} and
+\textbf{$-2.4\%$} sweep error on \texttt{q2\_tmac} 4.58\gib{}),
+\autoref{tab:hardware_pred} and \autoref{fig:vram_roofline}A project decode
+speeds across 12 consumer platforms. Crossing \textbf{14.4\gib{} usable GPU
+memory} produces a \textbf{10$\times$--15$\times$} phase transition: hybrid
+8--12\,GB systems are bound by DDR4/DDR5 bandwidth (2.5--13\toks{}), whereas
+16\,GB+ GPUs with coalesced W4A16 kernels reach 42--167\toks{} (17--68\toks{}
+on Apple Silicon unified memory).
+
+To verify the 16\,GB threshold empirically for \$0, we executed our
+self-contained companion notebook (\texttt{glimmer\_dflash\_colab\_t4.ipynb})
+on a free Google Colab Tesla~T4 (14.56\gib{} usable VRAM, PyTorch
+2.14.1+cu130, \texttt{colab\_t4\_audit\_results.json}):
+\begin{itemize}
+  \item \textbf{100\% GPU Residency Confirmed.} Streaming one BF16 shard at a
+  time from Hugging Face and deleting consumed shards immediately packed all
+  \textbf{208/208} target tensors, \texttt{lm\_head}, and untrimmed 5L
+  DFlash-2 into \textbf{14.08\gib{}} VRAM (\texttt{cpu\_overflow=0}).
+  \item \textbf{Coalesced \texttt{col\_i32} Triton Speedup ($14.3\times$--$32.1\times$).}
+  Switching from uncoalesced row-major scalar Triton to stride-1 coalesced
+  $[K/8, N]$ \texttt{int32} W4A16 kernels slashed \texttt{lm\_head} ($M=1$)
+  from 47.46\,ms (14.2\,GB/s) to \textbf{3.32\,ms (202.3\,GB/s, $14.3\times$)},
+  \texttt{L0\_qkvg} from 5.67 to \textbf{0.31\,ms ($18.3\times$)}, and
+  \texttt{L0\_gu} from 25.04 to \textbf{1.05\,ms ($23.8\times$)}, lifting
+  \texttt{P0\_math} \texttt{m1\_ar} from 0.30 to \textbf{9.64\toks{} ($32.1\times$)}.
+  \item \textbf{20/20 Exact Outputs Across 5 Prompts $\times$ 4 Modes.}
+  All four topologies produced identical exact answers across all five
+  prompts: \texttt{P0\_math} (\texttt{best\_first\_T16}: \textbf{11.66\toks{}, $A=5.38$}),
+  \texttt{P1\_math} (\textbf{11.28\toks{}, $A=5.38$}),
+  \texttt{P2\_logic} (\texttt{tree}: \textbf{12.50\toks{}, $A=6.14$}),
+  \texttt{P3\_essay} (\textbf{6.59\toks{}, $A=2.58$, $+16.6\%$ vs.\ \texttt{chain}}), and
+  \texttt{P4\_code} (\textbf{12.49\toks{}, $A=5.79$, $+51.7\%$ vs.\ \texttt{m1\_ar}}).
+  \item \textbf{Remaining $M=16$ Headroom.} While $M=1$ reached 202.3\,GB/s
+  (63\% peak), our simple $M=16$ Triton loop achieved only 15.0--34.6\,GB/s
+  (\texttt{verify} 431--466\,ms). Replacing it with a Marlin/AWQ shared-memory
+  $M=16$ kernel closes the remaining gap toward the 45--78\toks{} T4 roofline.
+\end{itemize}
+
+\section{Reproducibility and Limitations}
+\label{sec:repro}
+
+Every file, kernel, packer, audit harness, plot script, and Colab notebook
+lives strictly inside \texttt{08\_dflash\_step\_52layer/} under Apache-2.0.
+All numbers in Tables~1--5 and Figures~1--3 regenerate directly from checked-in
+JSON/CSV artifacts with UTC date pinning. Key limitations remain: (i) our
+primary PC's DDR4 runs at 2400\,MT/s with A-XMP disabled; (ii) \texttt{fit}
+mode reflects shared desktop VRAM (full-VRAM \texttt{6.11\gib{}} numbers are
+clearly marked projections); and (iii) zero-loss compression below 1.7--2.0
+bits/param to fit all 28B dense weights inside 8\,GB GDDR5 remains beyond
+standard group-wise quantization.
+
+\balance
+\begin{thebibliography}{9}
+
+\bibitem{muse-glimmer}
+Meta Superintelligence Labs.
+\newblock \emph{Muse Glimmer 1.5 (30B) Model Card and Weights}.
+\newblock \url{https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B}, December 2026.
+
+\bibitem{dflash2}
+Meta Superintelligence Labs.
+\newblock \emph{Muse Glimmer 1.5 DFlash-2 Assistant Drafter}.
+\newblock \url{https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant}, December 2026.
+
+\bibitem{glimmer8gb}
+S.~Kafle.
+\newblock \emph{Bit-Exact BF16 Weights, Eight GiB, and a 30B Model: NVMe Layer Streaming and DFlash-2 Block Speculation on a Zen~2 CPU}.
+\newblock Glimmer-8GB Engine Technical Report, December 2026.
+
+\bibitem{step}
+STeP Authors.
+\newblock \emph{STeP: Split Tensor Partitioning for Heterogeneous Dense LLM Inference}.
+\newblock NeurIPS, 2026.
+
+\bibitem{tmac}
+J.~Wei et al.
+\newblock \emph{T-MAC: CPU LLM Inference with Table Lookup Quantization}.
+\newblock Microsoft Research, 2024.
+
+\bibitem{quipsharp}
+A.~Tseng, J.~Chee, Q.~Sun, V.~Kuleshov, and C.~De~Sa.
+\newblock \emph{QuIP\#: Even Better LLM Quantization with Hadamard Incoherence and Lattice Codebooks}.
+\newblock ICML, 2024.
+
+\bibitem{powerinfer}
+Y.~Song, Z.~Mi, H.~Xie, and H.~Chen.
+\newblock \emph{PowerInfer: Fast Large Language Model Serving with a Consumer-grade GPU}.
+\newblock SOSP, 2024.
+
+\end{thebibliography}
+
+\end{document}

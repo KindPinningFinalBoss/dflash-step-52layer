@@ -1,0 +1,36 @@
+Glimmer-8GB Engine
+=================
+
+This repository provides an independent, open-source BF16 streaming inference
+and benchmark implementation for the Meta Muse Glimmer 1.5 family.  It is not
+an official Meta release and is not endorsed by Meta.
+
+Model weights and model-specific files are NOT included in this repository.
+
+Attribution
+-----------
+
+Muse Glimmer 1.5 (30B) and its DFlash-2 assistant/drafter are released by Meta
+Superintelligence Labs under the Apache License, Version 2.0.  Model
+information and usage terms are published at:
+
+- https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- https://meta.ai
+
+The architecture research in this repository also follows the public DFlash-2
+modeling semantics documented by NVIDIA Model-Optimizer and the Hugging Face
+Transformers Muse Glimmer assistant implementation:
+
+- https://github.com/NVIDIA/Model-Optimizer
+- https://github.com/huggingface/transformers
+
+The upstream license texts are preserved with the corresponding upstream
+artifacts and are not modified by this project.  See LICENSE for this
+repository's Apache License 2.0 text.
+
+Citation
+--------
+
+If you use this engine, please cite this repository and the original Muse
+Glimmer 1.5 / DFlash papers according to the instructions in CITATION.cff.

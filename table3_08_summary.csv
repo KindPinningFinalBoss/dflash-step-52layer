@@ -1,0 +1,5 @@
+mode,quant_recipe,prompts,mean_kl_divergence,max_abs_logit_error,top1_greedy_flip_rate_percent
+03b_int8,BF16 head + INT8 g=256 trunk,25,4.491523286276333e-07,3.03125,0.0
+03b_int4,BF16 head + INT4 g=256 trunk,25,3.2517174286113e-05,11.1875,0.0
+08_q4,INT4-g128 head + Attn/I_gpu INT4-g128 + I_cpu Q4xQ8-g128,25,2.0374056698528876e-05,8.272381782531738,0.0
+08_q2_tmac,INT4-g128 head + Attn/I_gpu INT4-g128 + I_cpu Q2_H256-g64,25,6.976497134473902e-05,11.473756790161133,0.0
