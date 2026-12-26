@@ -13,8 +13,8 @@
 \setlist[itemize]{leftmargin=1.2em,topsep=2pt,itemsep=1pt}
 \setlist[enumerate]{leftmargin=1.4em,topsep=2pt,itemsep=1pt}
 
-\newcommand{\gib}{\,\mathrm{GiB}}
-\newcommand{\toks}{\,\mathrm{tok/s}}
+\newcommand{\gib}{\ensuremath{\,\mathrm{GiB}}}
+\newcommand{\tokps}{\ensuremath{\,\mathrm{tok/s}}}
 
 \title{\textbf{When You Cannot Shrink a 28B Dense Model:\\
 Asymmetric 4-Bit/2-Bit Heterogeneous Speculative Verification\\
@@ -33,9 +33,9 @@ Running a 27.85B-parameter dense transformer (Muse Glimmer 1.5, 52 decoder
 layers) without collapsing reasoning quality on a legacy 8\,GB Polaris GPU
 (Radeon RX~570, \texttt{gfx803}, no CUDA) paired with DDR4-2400 system RAM
 hits a severe memory wall: unmodified BF16 NVMe streaming achieves only
-\textbf{0.030\toks} (\texttt{03b} double-buffered AVX2 baseline), and adding
+\textbf{0.030\tokps} (\texttt{03b} double-buffered AVX2 baseline), and adding
 DFlash-2 speculative verification over BF16 NVMe reaches
-\textbf{0.061--0.073\toks} (\texttt{04} baseline). We present
+\textbf{0.061--0.073\tokps} (\texttt{04} baseline). We present
 \textbf{\textsc{DFlash-STeP}}, an auditable 52-layer heterogeneous engine
 combining vertical activation-aware \textsc{SwiGLU} column splitting
 ($I_{\mathrm{gpu}}=4{,}096$ in VRAM, $I_{\mathrm{cpu}}=15{,}872$ in DDR4),
@@ -48,7 +48,7 @@ DFlash-2 speculative tree verification. Across the full 25-prompt
 published BF16-head \texttt{INT4 g=256} baseline) with \textbf{24/24} exact
 math prefix parity, while delivering \textbf{80$\times$--154$\times$} speedup
 over \texttt{03b} (\textbf{33$\times$--63$\times$} over \texttt{04}) at
-2.39--4.59\toks{} in archived 4.81\gib{} VRAM \texttt{fit} mode. Beyond
+2.39--4.59\tokps{} in archived 4.81\gib{} VRAM \texttt{fit} mode. Beyond
 positive speedups, we establish four reproducible negative laws, isolate a
 non-Lipschitz \texttt{lrintf()} cascade in \texttt{W4A8} speculative
 verification, disclose a widely overlooked structural-prefix evaluation
@@ -72,11 +72,11 @@ precision (\texttt{INT4-g128}, FP16 scales), the active text trunk plus
 ceiling of an 8\,GB GPU under Windows WDDM ($\le$6.80\gib{}).
 
 Prior work established exact BF16 NVMe layer streaming on this same
-machine~\cite{glimmer8gb}: 0.030\toks{} with double-buffered AVX2
-(\texttt{03b}) and 0.061--0.073\toks{} with DFlash-2 (\texttt{04}). That
+machine~\cite{glimmer8gb}: 0.030\tokps{} with double-buffered AVX2
+(\texttt{03b}) and 0.061--0.073\tokps{} with DFlash-2 (\texttt{04}). That
 preserves exact weights but is unusable interactively. Conversely, severing
 the 52-layer verifier and running standalone 5-layer DFlash-2 with a trained
-pre-RoPE KV bridge reaches 215--224\toks{} on RX~570 DirectML yet collapses on
+pre-RoPE KV bridge reaches 215--224\tokps{} on RX~570 DirectML yet collapses on
 elementary arithmetic ($2+2\rightarrow 7$, $2>3\rightarrow$ babble).
 
 This paper investigates how far we can push \emph{exact, full 52-layer}
@@ -95,8 +95,8 @@ five citable contributions are:
   math/logic/essay/code outputs.
   \item \textbf{The Compute-vs-Acceptance Roofline Law.}
   Measured batch scaling shows our Zen~2 \texttt{Q2\_TMAC} kernel computes all
-  52 layers at \textbf{41.4 raw\toks{}} at $M=16$ (36.8--37.2 raw\toks{} at
-  $M=32$--48), yet end-to-end decode yields 2.4--6.3\toks{} because speculative
+  52 layers at \textbf{41.4 raw\tokps{}} at $M=16$ (36.8--37.2 raw\tokps{} at
+  $M=32$--48), yet end-to-end decode yields 2.4--6.3\tokps{} because speculative
   rejection discards 70--80\% of verified tokens.
   \item \textbf{Four Controlled Negative Laws.}
   We systematically refute standalone 5L drafting, runtime
@@ -117,7 +117,7 @@ five citable contributions are:
   We also validate 100\% 52L residency (14.08/14.56\gib{}) on a free Google
   Colab Tesla~T4 across all 20 prompt$\times$topology runs, lifting live
   speed by \textbf{14.3$\times$--32.1$\times$} via coalesced \texttt{col\_i32}
-  Triton W4A16 kernels (up to \textbf{12.50\toks{}}).
+  Triton W4A16 kernels (up to \textbf{12.50\tokps{}}).
 \end{enumerate}
 
 \section{Hardware Physics and Compiler Traps}
@@ -251,16 +251,16 @@ multi-token exact-prefix parity.
 
 \paragraph{End-to-End Speed (\autoref{tab:e2e_speed} \& \autoref{tab:kernels}).}
 In archived \texttt{fit} mode with desktop apps occupying $\sim$2.2\gib{}
-VRAM, \texttt{08\_q4} (4.81\gib{}, 7T) reaches \textbf{4.59\toks{}} on
+VRAM, \texttt{08\_q4} (4.81\gib{}, 7T) reaches \textbf{4.59\tokps{}} on
 \texttt{2+2} (\texttt{A\_03\_math} KL $=1.920\times10^{-6}$,
-$\cos=0.997533$) and \textbf{2.39\toks{}} on Python \texttt{binary\_search}
+$\cos=0.997533$) and \textbf{2.39\tokps{}} on Python \texttt{binary\_search}
 ---an \textbf{80$\times$--154$\times$} speedup over \texttt{03b}
-(0.030\toks{}) and \textbf{33$\times$--63$\times$} over \texttt{04}
-(0.061--0.073\toks{}). On all five mandatory prompts (\texttt{2+2},
+(0.030\tokps{}) and \textbf{33$\times$--63$\times$} over \texttt{04}
+(0.061--0.073\tokps{}). On all five mandatory prompts (\texttt{2+2},
 \texttt{3+3}, \texttt{2>3}, two-paragraph cow essay, typed Python binary
 search), both \texttt{q4} and \texttt{q2\_tmac} produce coherent, factually
 correct outputs. (An earlier interactive session with 5.36\gib{} free VRAM
-observed 5.98\toks{} on \texttt{q4} and 5.07\toks{} on \texttt{q2\_tmac}.)
+observed 5.98\tokps{} on \texttt{q4} and 5.07\tokps{} on \texttt{q2\_tmac}.)
 
 \begin{figure*}[t]
   \centering
@@ -268,10 +268,10 @@ observed 5.98\toks{} on \texttt{q4} and 5.07\toks{} on \texttt{q2\_tmac}.)
   \caption{(A) Calibrated cross-machine decode throughput across 12 systems
   (\texttt{q4} tier, \texttt{hardware\_predictions.json}), highlighting the
   sharp \textbf{14.4\gib{} VRAM cliff} separating hybrid VRAM+RAM systems
-  (2.5--13\toks{}) from 100\% GPU-resident W4A16 systems (42--167\toks{}).
+  (2.5--13\tokps{}) from 100\% GPU-resident W4A16 systems (42--167\tokps{}).
   (B) Compute-vs-Acceptance Roofline Law on Ryzen~7 3700X DDR4-2400: raw 52L
-  CPU compute reaches \textbf{41.4\toks{}} (\texttt{Q2\_TMAC}, $M=16$), yet
-  published decode stalls at 2.39--4.59\toks{} due to speculative rejection.}
+  CPU compute reaches \textbf{41.4\tokps{}} (\texttt{Q2\_TMAC}, $M=16$), yet
+  published decode stalls at 2.39--4.59\tokps{} due to speculative rejection.}
   \label{fig:vram_roofline}
 \end{figure*}
 
@@ -307,7 +307,7 @@ controlled failures (\autoref{tab:ablations}, \autoref{fig:ablations}):
 
 \begin{enumerate}
   \item \textbf{Standalone 5L DFlash-2 Fails Reasoning.}
-  Running DFlash-2 alone via a pre-RoPE KV bridge achieves 215--224\toks{} on
+  Running DFlash-2 alone via a pre-RoPE KV bridge achieves 215--224\tokps{} on
   RX~570 DirectML yet fails arithmetic ($2+2\rightarrow 7$) and produces
   out-of-distribution template babble.
   \item \textbf{Runtime-Screened Sparse \texttt{Q2} Capsules Lose Twice.}
@@ -320,7 +320,7 @@ controlled failures (\autoref{tab:ablations}, \autoref{fig:ablations}):
   Using only $I_{\mathrm{gpu}}$ with a rank-32 dual-ridge adapter achieves
   0.9686 per-layer FFN cosine (0.9487 raw), yet 52-layer compounding error
   collapses held-out end-to-end top-1 agreement to \textbf{33.8\%} (top-5
-  64.2\%), yielding only \textbf{1.05--1.27\toks{}} ($A_{\mathrm{eff}}=1.91$--$2.38$).
+  64.2\%), yielding only \textbf{1.05--1.27\tokps{}} ($A_{\mathrm{eff}}=1.91$--$2.38$).
   Even speculative \emph{drafting} requires the exact $I_{\mathrm{cpu}}$ tail.
   \item \textbf{Wide Blind Trees ($T=32, 48$) Trigger a Verify Tax.}
   Relative to \texttt{bf\_T16}, widening to $T=32$ or $T=48$ barely moves
@@ -328,7 +328,7 @@ controlled failures (\autoref{tab:ablations}, \autoref{fig:ablations}):
   $3.50\rightarrow 3.71$, code: $3.94\rightarrow 4.20$ / $3.94$) while
   tripling verify latency (843--958$\rightarrow$2,437--2,611\,ms). Conversely,
   switching from \texttt{cur\_T16} to \textbf{Best-First \texttt{bf\_T16}}
-  lifts prose essay speed \textbf{+37.5\%} (2.61$\rightarrow$3.59\toks{}).
+  lifts prose essay speed \textbf{+37.5\%} (2.61$\rightarrow$3.59\tokps{}).
 \end{enumerate}
 
 \paragraph{Non-Lipschitz \texttt{W4A8} \texttt{lrintf()} Cascade (\autoref{fig:quality_cascade}B).}
@@ -354,8 +354,8 @@ validated to \textbf{$-6.0\%$} error on \texttt{q4} 4.81\gib{} and
 \autoref{tab:hardware_pred} and \autoref{fig:vram_roofline}A project decode
 speeds across 12 consumer platforms. Crossing \textbf{14.4\gib{} usable GPU
 memory} produces a \textbf{10$\times$--15$\times$} phase transition: hybrid
-8--12\,GB systems are bound by DDR4/DDR5 bandwidth (2.5--13\toks{}), whereas
-16\,GB+ GPUs with coalesced W4A16 kernels reach 42--167\toks{} (17--68\toks{}
+8--12\,GB systems are bound by DDR4/DDR5 bandwidth (2.5--13\tokps{}), whereas
+16\,GB+ GPUs with coalesced W4A16 kernels reach 42--167\tokps{} (17--68\tokps{}
 on Apple Silicon unified memory).
 
 To verify the 16\,GB threshold empirically for \$0, we executed our
@@ -373,18 +373,18 @@ on a free Google Colab Tesla~T4 (14.56\gib{} usable VRAM, PyTorch
   from 47.46\,ms (14.2\,GB/s) to \textbf{3.32\,ms (202.3\,GB/s, $14.3\times$)},
   \texttt{L0\_qkvg} from 5.67 to \textbf{0.31\,ms ($18.3\times$)}, and
   \texttt{L0\_gu} from 25.04 to \textbf{1.05\,ms ($23.8\times$)}, lifting
-  \texttt{P0\_math} \texttt{m1\_ar} from 0.30 to \textbf{9.64\toks{} ($32.1\times$)}.
+  \texttt{P0\_math} \texttt{m1\_ar} from 0.30 to \textbf{9.64\tokps{} ($32.1\times$)}.
   \item \textbf{20/20 Exact Outputs Across 5 Prompts $\times$ 4 Modes.}
   All four topologies produced identical exact answers across all five
-  prompts: \texttt{P0\_math} (\texttt{best\_first\_T16}: \textbf{11.66\toks{}, $A=5.38$}),
-  \texttt{P1\_math} (\textbf{11.28\toks{}, $A=5.38$}),
-  \texttt{P2\_logic} (\texttt{tree}: \textbf{12.50\toks{}, $A=6.14$}),
-  \texttt{P3\_essay} (\textbf{6.59\toks{}, $A=2.58$, $+16.6\%$ vs.\ \texttt{chain}}), and
-  \texttt{P4\_code} (\textbf{12.49\toks{}, $A=5.79$, $+51.7\%$ vs.\ \texttt{m1\_ar}}).
+  prompts: \texttt{P0\_math} (\texttt{best\_first\_T16}: \textbf{11.66\tokps{}, $A=5.38$}),
+  \texttt{P1\_math} (\textbf{11.28\tokps{}, $A=5.38$}),
+  \texttt{P2\_logic} (\texttt{tree}: \textbf{12.50\tokps{}, $A=6.14$}),
+  \texttt{P3\_essay} (\textbf{6.59\tokps{}, $A=2.58$, $+16.6\%$ vs.\ \texttt{chain}}), and
+  \texttt{P4\_code} (\textbf{12.49\tokps{}, $A=5.79$, $+51.7\%$ vs.\ \texttt{m1\_ar}}).
   \item \textbf{Remaining $M=16$ Headroom.} While $M=1$ reached 202.3\,GB/s
   (63\% peak), our simple $M=16$ Triton loop achieved only 15.0--34.6\,GB/s
   (\texttt{verify} 431--466\,ms). Replacing it with a Marlin/AWQ shared-memory
-  $M=16$ kernel closes the remaining gap toward the 45--78\toks{} T4 roofline.
+  $M=16$ kernel closes the remaining gap toward the 45--78\tokps{} T4 roofline.
 \end{itemize}
 
 \section{Reproducibility and Limitations}

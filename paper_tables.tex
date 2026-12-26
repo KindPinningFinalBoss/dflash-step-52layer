@@ -8,11 +8,12 @@
 % -----------------------------------------------------------------------------
 % Table 1: 25-Prompt `table3` BF16 Quantization Drift Comparison
 % -----------------------------------------------------------------------------
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Full 25-prompt \texttt{table3} quantization drift versus unmodified 52-layer BF16 (\texttt{03b\_quant\_drift.py} suite; sentinel check against \texttt{A\_03\_math.pt}: $\max|\Delta|=0.000000$, top-1 match). $^\dagger$Because the prompt wrapper ends at \texttt{<|start|>assistant}, BF16 predicts the structural routing prefix \texttt{" to"} (\texttt{id}=328) on all 25/25 prompts with an 8.38--15.41 logit margin (mean 12.68); thus full-vocab Mean KL and Table~\ref{tab:e2e_speed} multi-token generation serve as the semantic quality gates.}
 \label{tab:table3_drift}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lrrrl@{}}
 \toprule
 \textbf{Mode} & \textbf{Mean KL} & \textbf{Max $|\Delta|$} & \textbf{Top-1 Flip$^\dagger$} & \textbf{Quantization Recipe} \\
@@ -23,16 +24,18 @@
 \textbf{\texttt{08\_q2\_tmac}} (ours) & $6.976 \times 10^{-5}$ & $11.4738$ & 0.0\% (0/25) & INT4-g128 head/Attn/$I_{\text{gpu}}$ + $I_{\text{cpu}}$ Q2\_H256-g64 \\
 \bottomrule
 \end{tabular}
-\end{table}
+}
+\end{table*}
 
 % -----------------------------------------------------------------------------
 % Table 2: End-to-End 52-Layer Throughput & Multi-Token Quality
 % -----------------------------------------------------------------------------
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{End-to-end 52-layer Muse Glimmer 1.5 (27.85B dense) throughput on Radeon RX 570 8\,GB + Ryzen 7 3700X + 32\,GiB DDR4-2400. Baseline rows are verbatim from \texttt{results/table1\_summary.csv}; \texttt{08} rows are verbatim from \texttt{phase2\_audit\_results.json} (low-VRAM \texttt{fit}) and \texttt{phase2b\_opt\_results.json} (archived high-VRAM \texttt{fit}, UTC date-pinned \texttt{2026-12-24}). The final row is a clearly labeled raw-kernel projection assuming full VRAM residency, BIOS A-XMP 3200\,MT/s, and $A_{\text{eff}}=9.4$.}
 \label{tab:e2e_speed}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 \textbf{Configuration} & \textbf{VRAM (GiB)} & \textbf{Draft (ms)} & \textbf{Verify (ms)} & \textbf{2+2 (tok/s)} & \textbf{Code (tok/s)} & \textbf{\texttt{A\_03\_math} KL} \\
@@ -47,16 +50,18 @@
 \textit{[Projected] \texttt{full} + XMP-3200} & \textit{6.11} & \textit{$\sim$65--90} & \textit{$\sim$500--670} & \multicolumn{2}{c}{\textit{14.0 (\texttt{q4}) / 19.1 (\texttt{q2\_tmac})}} & \textit{same} \\
 \bottomrule
 \end{tabular}
-\end{table}
+}
+\end{table*}
 
 % -----------------------------------------------------------------------------
 % Table 3: Single-Layer Kernel Micro-Benchmarks & Batch Scaling
 % -----------------------------------------------------------------------------
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Measured single-layer kernel latency on RX 570 (\texttt{gfx803}, OpenCL \texttt{v\_mad\_f32} full-rate; \texttt{phase1\_results.json}) and Ryzen 7 3700X (AVX2 persistent \texttt{ScratchBuf} pool, 8T, DDR4-2400; \texttt{phase2b\_opt\_results.json}). CPU $I_{\text{cpu}}$ compute reaches \textbf{41.4 raw tok/s} (\texttt{Q2\_TMAC}, $M=16$), exposing acceptance rate---not raw GEMM compute---as the dominant decode bottleneck.}
 \label{tab:kernels}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llrrr@{}}
 \toprule
 \textbf{Backend / Kernel} & \textbf{Shape} & \textbf{$M=1$ (ms)} & \textbf{$M=16$ (ms)} & \textbf{52L Raw (tok/s)} \\
@@ -69,16 +74,18 @@ CPU AVX2 \texttt{Q2\_TMAC} (8T) & $I_{\text{cpu}}=15872$ & 5.78 & 7.44 & \textbf
 CPU \texttt{Q2} Screened 30\% (8T) & $I_{\text{cpu}}=15872$ & 7.98 & 31.26 & --- \\
 \bottomrule
 \end{tabular}
-\end{table}
+}
+\end{table*}
 
 % -----------------------------------------------------------------------------
 % Table 4: Controlled Negative Ablations & Tree Topology Study
 % -----------------------------------------------------------------------------
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Controlled negative ablations and speculative tree topology comparison on \texttt{q2\_tmac} (\texttt{step\_cascade\_probe.json} and \texttt{phase1\_results.json}). Every shortcut that skips exact 52-layer $I_{\text{cpu}}$ computation degrades either accuracy or net throughput.}
 \label{tab:ablations}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llrrl@{}}
 \toprule
 \textbf{Strategy / Ablation} & \textbf{Key Metric} & \textbf{Essay (tok/s)} & \textbf{Code (tok/s)} & \textbf{Verdict} \\
@@ -93,16 +100,18 @@ Wide Best-First Tree ($T=48$) & verify 2458--2611\,ms & 1.42 ($A_{\text{eff}}$=3
 \textbf{\texttt{bf\_T16} (Best-First $T=16$)} & \textbf{+37.5\% on prose} & \textbf{3.59} ($A_{\text{eff}}$=3.50) & 3.88 ($A_{\text{eff}}$=3.94) & Zero-cost prose win \\
 \bottomrule
 \end{tabular}
-\end{table}
+}
+\end{table*}
 
 % -----------------------------------------------------------------------------
 % Table 5: Calibrated Cross-Machine Speed Predictions (hardware_predictions.json)
 % -----------------------------------------------------------------------------
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{[CALIBRATED ROOFLINE MODEL] Cross-machine decode speed predictions (tok/s) for 52-layer Muse Glimmer 1.5 (27.85B) + untrimmed 5L \texttt{DFlash-2} (\texttt{q4} tier; \texttt{hardware\_predictions.json}). $^\star$Measured calibration anchor. Self-calibrated against measured RX 570 \texttt{phase2b\_opt\_results.json}: \texttt{q4} (4.81\,GiB) error $-6.0\%$, \texttt{q2\_tmac} (4.58\,GiB) sweep error $-2.4\%$. All non-anchor rows assume \emph{coalesced} fused W4A16 kernels at both $M{=}1$ and $M{=}16$; on a live Colab Tesla T4 (\texttt{14.56\,GiB}, \texttt{colab\_t4\_audit\_results.json}), all 208/208 tensors fit in \texttt{14.08\,GiB}, our coalesced \texttt{col\_i32} Triton kernel beat the naive scalar baseline by $14.3\times$--$32.1\times$ (\texttt{lm\_head} $47.46\rightarrow 3.32$\,ms / $202.3$\,GB/s, \texttt{m1\_ar} $0.30\rightarrow 9.64$\,tok/s, \texttt{best\_first\_T16} $11.66$\,tok/s math / $12.49$\,tok/s code / $12.50$\,tok/s logic \texttt{tree}, exact outputs on 20/20 runs).}
 \label{tab:hardware_pred}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llrrrr@{}}
 \toprule
 \textbf{Machine} & \textbf{Regime} & \textbf{$M{=}1$ AR} & \textbf{Code} & \textbf{Math} & \textbf{$A{=}9.4$} \\
@@ -121,4 +130,5 @@ Apple M4 Max 48\,GB (Unified) & Unified GPU (100\%) & 19.6 & 39.5 & 67.7 & 101.8
 CPU-Only 32\,GB DDR5-5600 (AVX-512) & CPU RAM Only & 3.8 & 5.5 & 9.5 & 14.2 \\
 \bottomrule
 \end{tabular}
-\end{table}
+}
+\end{table*}
